@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gato Naval — Primera Persona</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#061522; font-family:Arial,Helvetica,sans-serif; }
+  canvas { display:block; }
+  #loading { position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:linear-gradient(#061522,#123b50); color:white; text-align:center; }
+  #loading .panel { padding:24px 30px; background:#071b2acc; border:1px solid #8ad8ee55; border-radius:18px; box-shadow:0 15px 50px #0008; }
+  #loading h1 { margin:0 0 8px; letter-spacing:2px; }
+  #loading p { margin:0; color:#c4e6f2; }
+  #hud { position:fixed; inset:0; pointer-events:none; color:#fff; text-shadow:0 2px 5px #000; }
+  #topbar { position:absolute; top:14px; left:14px; right:14px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .glass { background:linear-gradient(135deg,#09243dcc,#061522aa); border:1px solid #b4e9ff55; border-radius:12px; padding:10px 13px; box-shadow:0 6px 20px #0004; backdrop-filter:blur(7px); }
+  #mission { max-width:360px; font-size:13px; line-height:1.45; }
+  #stats { min-width:170px; font-size:12px; line-height:1.7; text-align:right; }
+  #crosshair { position:absolute; left:50%; top:50%; width:18px; height:18px; transform:translate(-50%,-50%); opacity:.9; }
+  #crosshair:before, #crosshair:after { content:""; position:absolute; background:#eaffff; box-shadow:0 0 5px #44dfff; }
+  #crosshair:before { left:8px; top:0; width:2px; height:18px; }
+  #crosshair:after { top:8px; left:0; width:18px; height:2px; }
+  #hint { position:absolute; bottom:20px; left:50%; transform:translateX(-50%); min-width:260px; text-align:center; font-size:13px; }
+  #controls { position:absolute; left:14px; bottom:14px; font-size:11px; line-height:1.65; opacity:.9; }
+  #vehiclePanel { position:absolute; top:145px; right:14px; width:205px; padding:10px; pointer-events:auto; }
+  #vehiclePanel b { display:block; font-size:12px; letter-spacing:1px; margin:0 0 8px; color:#d9f7ff; }
+  #vehiclePanel .vehicleBtn, #lockMouse { display:block; width:100%; margin:5px 0; padding:9px 8px; border-radius:8px; border:1px solid #9edcf077; color:#f3fbff; background:linear-gradient(135deg,#19445aee,#0b2638ee); font-size:11px; font-weight:800; cursor:pointer; text-align:left; }
+  #vehiclePanel .vehicleBtn:hover, #lockMouse:hover { filter:brightness(1.3); }
+  #vehiclePanel .vehicleBtn.active { border-color:#ffe18b; background:linear-gradient(135deg,#81602a,#3b321e); box-shadow:0 0 10px #f5c85a55; }
+  #lockMouse { text-align:center; background:linear-gradient(135deg,#17634f,#103b37); }
+  #vehiclePanel small { display:block; color:#c1e0ed; font-size:10px; line-height:1.45; margin-top:7px; }
+  #weapon { position:absolute; right:18px; bottom:15px; width:190px; height:115px; }
+  #weapon:before { content:""; position:absolute; right:8px; bottom:0; width:130px; height:47px; border-radius:10px 10px 20px 8px; transform:skew(-17deg); background:linear-gradient(145deg,#52606a,#151d24 60%,#080d12); border:2px solid #85939a; box-shadow:0 4px 16px #000a; }
+  #weapon:after { content:""; position:absolute; right:115px; bottom:27px; width:58px; height:17px; border-radius:5px 0 0 5px; transform:skew(-17deg); background:linear-gradient(#7a8a91,#26343c); border:1px solid #aab6b9; }
+  #weapon .grip { position:absolute; right:48px; bottom:-1px; width:28px; height:50px; transform:skew(-12deg); border-radius:3px 3px 9px 9px; background:repeating-linear-gradient(0deg,#1b242a 0 5px,#36434a 5px 7px); border:1px solid #78868c; }
+  #weapon .scope { position:absolute; right:57px; bottom:55px; width:37px; height:16px; border-radius:4px; background:#1c2a31; border:2px solid #8c9da3; }
+  #weapon .scope:after { content:""; position:absolute; inset:3px 10px; background:#36d8f2; box-shadow:0 0 7px #36d8f2; }
+  #toast { position:absolute; top:82px; left:50%; transform:translateX(-50%); padding:9px 14px; background:#051c2ddd; border:1px solid #8deaff88; border-radius:9px; opacity:0; transition:opacity .2s; font-size:13px; }
+  #lockscreen { position:fixed; inset:0; z-index:10; display:grid; place-items:center; background:#03111d55; cursor:pointer; }
+  #lockscreen .box { padding:20px 26px; text-align:center; border-radius:16px; background:#061c2de8; border:1px solid #9be9ff88; box-shadow:0 8px 35px #0008; max-width:420px; }
+  #lockscreen h2 { margin:0 0 7px; font-size:20px; }
+  #lockscreen p { margin:5px 0; color:#c7e5f0; font-size:13px; line-height:1.5; }
+  #closeIntro { margin-top:12px; pointer-events:auto; cursor:pointer; border:1px solid #ffc0bd99; border-radius:9px; padding:9px 16px; color:#fff; font-weight:800; background:linear-gradient(135deg,#b93636dd,#681c29ee); box-shadow:0 5px 18px #0006; }
+  #closeIntro:hover { filter:brightness(1.18); }
+  #water { position:fixed; inset:0; pointer-events:none; opacity:0; background:linear-gradient(#164b67aa,#061f35cc); transition:opacity .2s; }
+  #mobile { display:none; }
+  @media(max-width:700px) {
+    #controls { display:none; }
+    #mission { font-size:11px; max-width:230px; }
+    #vehiclePanel { top:112px; right:8px; width:158px; padding:7px; }
+    #vehiclePanel .vehicleBtn, #lockMouse { font-size:9px; padding:7px 5px; }
+    #vehiclePanel small { font-size:9px; }
+    #weapon { transform:scale(.75); transform-origin:bottom right; }
+    #mobile { display:block; position:absolute; left:12px; bottom:14px; pointer-events:auto; }
+    #mobile button { background:#0b2a3cbb; color:white; border:1px solid #b7eaff88; border-radius:9px; padding:10px; margin:2px; }
+  }
+</style>
+</head>
+<body>
+<div id="loading"><div class="panel"><h1>GATO NAVAL</h1><p>Preparando el océano, la isla y los vehículos 3D…</p></div></div>
+<div id="water"></div>
+<div id="hud">
+  <div id="topbar">
+    <div id="mission" class="glass"><b>OPERACIÓN ISLA FELINA</b><br>Usa el panel de la derecha para encender y pilotar cada nave. Elige una y controla su movimiento.</div>
+    <div id="stats" class="glass">MODO: <b id="mode">A PIE</b><br>VELOCIDAD: <b id="speed">0</b> m/s<br>ALTURA: <b id="altitude">0</b> m<br>ARMA: <b id="weaponName">RIFLE</b></div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="hint" class="glass">Haz clic para capturar el ratón y mirar alrededor</div>
+  <div id="controls" class="glass">A PIE: W A S D · ESPACIO saltar · SHIFT correr<br>EN NAVES: W/S acelerar o frenar · A/D girar<br>SUBMARINO: ESPACIO subir · CTRL sumergir<br>RATÓN: mirar · CLIC IZQ.: disparar<br>F1-F4: elegir nave · E: salir de la nave<br>ESC: liberar el ratón</div>
+  <div id="vehiclePanel" class="glass">
+    <b>⚓ CONTROL DE NAVES</b>
+    <button class="vehicleBtn" data-vehicle="carrier">🚢 ENCENDER PORTAAVIONES</button>
+    <button class="vehicleBtn" data-vehicle="destroyer">🛳️ ENCENDER DESTRUCTOR</button>
+    <button class="vehicleBtn" data-vehicle="submarine">🌊 ENCENDER SUBMARINO</button>
+    <button class="vehicleBtn" data-vehicle="plane">✈️ ENCENDER AVIÓN</button>
+    <button class="vehicleBtn" data-vehicle="helicopter">🚁 ENCENDER HELICÓPTERO</button>
+    <button id="lockMouse">🔒 FIJAR RATÓN A LA CÁMARA</button>
+    <small>F1 Portaaviones · F2 Destructor<br>F3 Submarino · F4 Avión · F5 Helicóptero<br>W/S avanzar · A/D girar · E salir</small>
+  </div>
+  <div id="weapon"><div class="grip"></div><div class="scope"></div></div>
+  <div id="mobile"><button id="jumpBtn">SALTAR</button><button id="fireBtn">DISPARAR</button></div>
+</div>
+<div id="lockscreen"><div class="box"><h2>🐱 GATO NAVAL 3D</h2><p><b>PRIMERA PERSONA</b></p><p>Haz clic aquí para empezar. Mueve el ratón para girar la cámara y usa WASD para caminar.</p><p>Incluye gravedad, saltos, caídas, colisiones y vuelo básico.</p><button id="closeIntro" type="button">✕ CERRAR ESTA VENTANA</button></div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const loading = document.getElementById('loading');
+const lockscreen = document.getElementById('lockscreen');
+const hint = document.getElementById('hint');
+const toastEl = document.getElementById('toast');
+const waterOverlay = document.getElementById('water');
+let introDismissed = false;
+const closeIntroBtn = document.getElementById('closeIntro');
+closeIntroBtn.addEventListener('click', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  introDismissed = true;
+  lockscreen.style.display = 'none';
+  hint.textContent = 'Haz clic en la pantalla para activar la cámara';
+});
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x91c8e4);
+scene.fog = new THREE.FogExp2(0x9acfe5, 0.00165);
+
+const camera = new THREE.PerspectiveCamera(78, innerWidth/innerHeight, 0.08, 1800);
+camera.rotation.order = 'YXZ';
+
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+document.body.appendChild(renderer.domElement);
+
+const clock = new THREE.Clock();
+const rand = (a,b)=>a+Math.random()*(b-a);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const mat = (color, roughness=.75, metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const mats = {
+  hull:mat(0x182a35,.38,.65), deck:mat(0x39434a,.86,.14), steel:mat(0x89979d,.38,.72),
+  dark:mat(0x101b22,.55,.35), white:mat(0xdde7e6,.65,.08), yellow:mat(0xf5bd35,.6,.18),
+  red:mat(0xc94136,.55,.1), glass:new THREE.MeshPhysicalMaterial({color:0x6bc7e3,roughness:.12,metalness:.12,transparent:true,opacity:.7,clearcoat:1}),
+  green:mat(0x47754e,.92), sand:mat(0xb6a47b,.96), leaves:mat(0x285d40,.95),
+  plane:mat(0x536b72,.48,.48), rubber:mat(0x101417,.95), orange:mat(0xe16a35,.6,.08)
+};
+
+scene.add(new THREE.HemisphereLight(0xd8f2ff,0x3b4938,1.65));
+const sun = new THREE.DirectionalLight(0xfff0d4,3.2);
+sun.position.set(-180,260,110);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096,4096);
+sun.shadow.camera.left=-230; sun.shadow.camera.right=230;
+sun.shadow.camera.top=230; sun.shadow.camera.bottom=-230;
+sun.shadow.camera.near=1; sun.shadow.camera.far=650;
+sun.shadow.bias=-0.00018;
+sun.shadow.normalBias=.025;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x83caff,.55);
+fill.position.set(100,90,-160); scene.add(fill);
+
+// Procedural sky dome
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1400,32,20), new THREE.ShaderMaterial({
+  side:THREE.BackSide, depthWrite:false,
+  vertexShader:`varying vec3 vWorld; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vWorld=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader:`varying vec3 vWorld; void main(){ float h=normalize(vWorld).y; vec3 low=vec3(.79,.88,.91); vec3 high=vec3(.12,.42,.67); float t=smoothstep(-.15,.72,h); vec3 c=mix(low,high,t); float haze=pow(1.0-abs(h),7.0); c=mix(c,vec3(.91,.92,.87),haze*.36); gl_FragColor=vec4(c,1.0); }`
+}));
+scene.add(sky);
+
+const sunBall = new THREE.Mesh(new THREE.SphereGeometry(15,24,16), new THREE.MeshBasicMaterial({color:0xffedbf}));
+sunBall.position.set(-480,320,-700); scene.add(sunBall);
+
+// Animated ocean with procedural wave shader
+const waterGeo = new THREE.PlaneGeometry(2200,2200,1,1);
+const waterMat = new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0}},
+  vertexShader:`uniform float uTime; varying vec2 vUv; varying vec3 vPos; void main(){ vUv=uv; vec3 p=position; float w=sin(p.x*.035+uTime*1.15)*.16+cos(p.y*.047-uTime*.83)*.12+sin((p.x+p.y)*.018+uTime*.6)*.18; p.z+=w; vPos=p; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }`,
+  fragmentShader:`uniform float uTime; varying vec2 vUv; varying vec3 vPos; void main(){ float a=sin(vPos.x*.12+uTime)*.5+.5; float b=cos(vPos.y*.17-uTime*.8)*.5+.5; float glint=pow(max(0.0,a*b),8.0)*.22; vec3 deep=vec3(.012,.105,.17); vec3 shallow=vec3(.018,.29,.39); vec3 c=mix(deep,shallow,.35+a*.23); c+=glint; gl_FragColor=vec4(c,.96); }`,
+  transparent:false
+});
+const water = new THREE.Mesh(waterGeo,waterMat);
+water.rotation.x=-Math.PI/2; water.position.y=-.12; water.receiveShadow=true; scene.add(water);
+
+// Island with a matching procedural height function
+const islandCenter = new THREE.Vector2(112,-42);
+const islandRadius = 73;
+function islandHeight(x,z){
+  const d=Math.hypot(x-islandCenter.x,z-islandCenter.y);
+  if(d>=islandRadius) return -100;
+  const t=1-d/islandRadius;
+  return Math.max(0, 1.2+7.5*t*t + .35*Math.sin(x*.17)*Math.cos(z*.14)*t);
+}
+const terrainSize=150, seg=100, verts=[], uvs=[], indices=[];
+for(let iz=0;iz<=seg;iz++){
+  for(let ix=0;ix<=seg;ix++){
+    const x=islandCenter.x-terrainSize/2+terrainSize*ix/seg;
+    const z=islandCenter.y-terrainSize/2+terrainSize*iz/seg;
+    verts.push(x,islandHeight(x,z),z); uvs.push(ix/seg,iz/seg);
+  }
+}
+for(let iz=0;iz<seg;iz++) for(let ix=0;ix<seg;ix++){
+  const a=iz*(seg+1)+ix,b=a+1,c=a+seg+1,d=c+1;
+  indices.push(a,c,b,b,c,d);
+}
+const terrainGeo=new THREE.BufferGeometry();
+terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+terrainGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+terrainGeo.setIndex(indices); terrainGeo.computeVertexNormals();
+const terrainMat=new THREE.MeshStandardMaterial({color:0x82966a,roughness:1,metalness:0});
+const island=new THREE.Mesh(terrainGeo,terrainMat); island.receiveShadow=true; island.castShadow=true; scene.add(island);
+
+// Island beach ring
+const beach=new THREE.Mesh(new THREE.RingGeometry(62,76,96),new THREE.MeshStandardMaterial({color:0xc5b38a,roughness:1,side:THREE.DoubleSide}));
+beach.rotation.x=-Math.PI/2; beach.position.set(islandCenter.x,.04,islandCenter.y); scene.add(beach);
+
+// Island runway, hangar, radar and vegetation
+function box(parent,x,y,z,sx,sy,sz,material,cast=true,receive=true){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);
+  m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=receive; parent.add(m); return m;
+}
+function cylinder(parent,x,y,z,rt,rb,h,material,rs=16){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,rs),material);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+}
+const islandY=islandHeight(islandCenter.x,islandCenter.y);
+box(scene, islandCenter.x, islandY+0.35, islandCenter.y-14, 88,.55,18, mats.dark);
+for(let i=-4;i<=4;i++) box(scene,islandCenter.x+i*8,islandY+.64,islandCenter.y-14,.23,.04,.65,mats.white,false,false);
+box(scene,islandCenter.x,islandY+.66,islandCenter.y-14,2,.05,8,mats.white,false,false);
+const hangar=new THREE.Group(); hangar.position.set(islandCenter.x+25,islandY+1.3,islandCenter.y+18); scene.add(hangar);
+box(hangar,0,2,0,18,4,12,mat(0x9ca9aa,.75,.1));
+const hangarRoof= new THREE.Mesh(new THREE.ConeGeometry(10,3,4),mat(0x536a75,.65,.2)); hangarRoof.rotation.y=Math.PI/4; hangarRoof.position.y=5.4; hangar.add(hangarRoof);
+box(hangar,0,1.6,6.1,7,3.1,.25,mat(0x24353d,.5,.3));
+for(let i=-2;i<=2;i++) box(hangar,i*2,3.1,6.25,1.4,.13,.05,mats.white,false,false);
+cylinder(scene,islandCenter.x-28,islandY+4,islandCenter.y+22,.35,.55,8,mats.steel);
+const radarDish=new THREE.Mesh(new THREE.SphereGeometry(2.1,18,10,0,Math.PI*2,0,Math.PI/2),mats.white);
+radarDish.position.set(islandCenter.x-28,islandY+8.2,islandCenter.y+22); radarDish.rotation.x=-Math.PI/2; scene.add(radarDish);
+for(let i=0;i<70;i++){
+  const a=Math.random()*Math.PI*2, r=rand(15,60), x=islandCenter.x+Math.cos(a)*r,z=islandCenter.y+Math.sin(a)*r;
+  const y=islandHeight(x,z); if(y<.5) continue;
+  if(Math.abs(z-(islandCenter.y-14))<11 && Math.abs(x-islandCenter.x)<48) continue;
+  const trunk=cylinder(scene,x,y+1.1,z,.18,.28,2.2,mat(0x725237,.98),8);
+  const crown=new THREE.Mesh(new THREE.ConeGeometry(rand(1.5,2.5),rand(3,5),7),mats.leaves);
+  crown.position.set(x,y+3.4,z); crown.castShadow=true; scene.add(crown);
+}
+for(let i=0;i<85;i++){
+  const a=Math.random()*Math.PI*2,r=rand(8,65),x=islandCenter.x+Math.cos(a)*r,z=islandCenter.y+Math.sin(a)*r,y=islandHeight(x,z);
+  if(y<.6) continue;
+  const s=rand(.35,.9);
+  const shrub=new THREE.Mesh(new THREE.DodecahedronGeometry(s,1),new THREE.MeshStandardMaterial({color:Math.random()>.5?0x53794b:0x6e8754,roughness:1}));
+  shrub.position.set(x,y+s*.5,z); shrub.castShadow=true; scene.add(shrub);
+}
+
+// Detailed aircraft carrier, destroyer and submarine
+const carrier=new THREE.Group(); carrier.position.set(0,0,0); scene.add(carrier);
+// hull profile with tapered bow
+const hullShape=new THREE.Shape();
+hullShape.moveTo(-67,-7); hullShape.lineTo(48,-7); hullShape.lineTo(66,-1.5); hullShape.lineTo(66,1.5); hullShape.lineTo(48,7); hullShape.lineTo(-67,7); hullShape.closePath();
+const hullGeo=new THREE.ExtrudeGeometry(hullShape,{depth:8,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.5,bevelThickness:.5});
+const hull=new THREE.Mesh(hullGeo,mats.hull); hull.rotation.x=-Math.PI/2; hull.position.y=.6; hull.castShadow=true; hull.receiveShadow=true; carrier.add(hull);
+box(carrier,0,8.8,0,130,.85,26,mats.deck);
+box(carrier,0,9.27,0,128,.1,25,mat(0x465159,.9,.12),false,true);
+// deck border and runway paint
+for(const z of [-12.15,12.15]) box(carrier,-1,9.34,z,125,.05,.22,mats.white,false,false);
+for(let i=-5;i<=5;i++) box(carrier,i*9,9.34,-.2,.16,.05,18,mats.yellow,false,false);
+box(carrier,-28,9.35,0,48,.06,.18,mats.white,false,false);
+box(carrier,-42,9.36,0,2,.08,10,mats.yellow,false,false);
+// aircraft elevator
+box(carrier,48,8.95,-8,13,.35,10,mats.steel);
+for(let i=0;i<8;i++) box(carrier,44+i,9.15,-8,.08,.1,9,mats.dark,false,false);
+// carrier island tower
+const tower=new THREE.Group(); tower.position.set(28,9.35,7.4); carrier.add(tower);
+box(tower,0,3.4,0,9,6.8,7,mats.white);
+box(tower,-.1,7.4,0,8.2,1,6.5,mats.dark);
+box(tower,0,5.3,3.58,7,.95,.12,mats.glass);
+box(tower,0,5.3,-3.58,7,.95,.12,mats.glass);
+box(tower,0,8.1,0,4.4,.5,4,mats.steel);
+cylinder(tower,0,9.2,0,.18,.18,2,mats.dark);
+const radar=new THREE.Mesh(new THREE.BoxGeometry(4,.2,.2),mats.white); radar.position.set(0,10.3,0); tower.add(radar);
+for(let x of [-3.3,3.3]) for(let z of [-2.3,2.3]) cylinder(tower,x,1.2,z,.12,.12,2.4,mats.dark,10);
+
+// destroyer
+const destroyer=new THREE.Group(); destroyer.position.set(-32,0,48); scene.add(destroyer);
+box(destroyer,0,2.2,0,65,3,10,mat(0x243b49,.42,.6));
+const dBow=new THREE.Mesh(new THREE.ConeGeometry(5.2,13,4),mats.hull); dBow.rotation.z=-Math.PI/2; dBow.position.set(34,2.2,0); dBow.scale.set(1,1,.55); destroyer.add(dBow);
+box(destroyer,0,4.35,0,55,1.3,8,mats.deck);
+box(destroyer,-5,6.1,0,15,3.8,6,mats.white);
+box(destroyer,-5,8.3,0,12,.6,5,mats.dark);
+box(destroyer,-5,7.2,3.08,10,.8,.1,mats.glass);
+cylinder(destroyer,5,6.6,0,.65,.85,4,mats.steel);
+for(let z of [-2.5,2.5]) cylinder(destroyer,18,5.5,z,.5,.5,2,mats.dark);
+const gunBase=cylinder(destroyer,25,5.2,0,2,2,1.3,mats.steel);
+const barrel=box(destroyer,27,6,0,6,.35,.35,mats.dark); barrel.rotation.z=.08;
+
+// submarine partly submerged
+const sub=new THREE.Group(); sub.position.set(67,0,34); scene.add(sub);
+const subBody=new THREE.Mesh(new THREE.CapsuleGeometry(3.2,37,8,18),mat(0x273d43,.48,.58));
+subBody.rotation.z=Math.PI/2; subBody.position.y=1.1; sub.add(subBody);
+box(sub,2,4.1,0,8,3,3.5,mat(0x3b545a,.5,.45));
+box(sub,2,6,0,2,.3,7,mats.dark);
+for(let z of [-2.7,2.7]) box(sub,-12,1.5,z,4,.35,.25,mats.steel);
+
+// Aircraft construction helper: nose points along +X
+function makePlane(parent,x,y,z,scale=1,paint=mats.plane){
+  const g=new THREE.Group(); g.position.set(x,y,z); g.scale.setScalar(scale); parent.add(g);
+  const fus=new THREE.Mesh(new THREE.CylinderGeometry(.55,.8,12,16),paint); fus.rotation.z=Math.PI/2; fus.castShadow=true; g.add(fus);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.58,3,16),mats.white); nose.rotation.z=-Math.PI/2; nose.position.x=7.3; nose.castShadow=true; g.add(nose);
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(.55,2.6,12),paint); tail.rotation.z=Math.PI/2; tail.position.x=-7.1; g.add(tail);
+  box(g,-.3,-.12,0,5.2,.26,27,paint);
+  box(g,-4.8,.5,0,3.2,1.2,1.2,paint);
+  box(g,-5.1,1.2,0,.6,2.2,1.2,paint);
+  const cockpit=new THREE.Mesh(new THREE.SphereGeometry(1.15,18,12),mats.glass); cockpit.scale.set(2.1,.8,.95); cockpit.position.set(1.8,.85,0); g.add(cockpit);
+  for(const zz of [-7.5,7.5]){
+    const pod=new THREE.Mesh(new THREE.CylinderGeometry(.28,.38,3.4,12),mats.dark); pod.rotation.z=Math.PI/2; pod.position.set(-.2,-.7,zz); g.add(pod);
+  }
+  for(const zz of [-10,10]){
+    const wheel=cylinder(g,-2,-1.4,zz*.55,.42,.42,.28,mats.rubber,12); wheel.rotation.x=Math.PI/2;
+    const strut=box(g,-2,-.9,zz*.55,.18,1,.18,mats.steel);
+  }
+  // subtle wing markings
+  for(const zz of [-6,6]){ const mark=box(g,.1,.04,zz,3,.04,.45,mats.white,false,false); }
+  return g;
+}
+const plane=makePlane(carrier,-14,10.3,-2,0.72);
+const plane2=makePlane(carrier,-47,10.3,6,.5,mat(0x9f5744,.55,.28));
+const heli=new THREE.Group(); heli.position.set(16,10.3,-6); carrier.add(heli);
+const hBody=new THREE.Mesh(new THREE.SphereGeometry(2,16,12),mat(0x566b70,.45,.4)); hBody.scale.set(2,1,1); heli.add(hBody);
+const hTail=box(heli,-4,.1,0,6,.25,.3,mats.dark);
+box(heli,0,2.6,0,.3,.12,10,mats.dark);
+box(heli,0,2.62,0,7,.12,.3,mats.dark);
+for(let z of [-1.2,1.2]) {const skid=box(heli,0,-1.1,z,5,.13,.13,mats.dark);}
+const heliGlass=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,10),mats.glass); heliGlass.scale.set(1.2,.85,1.1); heliGlass.position.set(1,.3,0); heli.add(heliGlass);
+
+// Deck beacons and ship details
+for(let x=-58;x<=58;x+=12) for(let z of [-12.5,12.5]){
+  const lamp=cylinder(carrier,x,9.55,z,.18,.18,.35,mats.yellow,8);
+  const glow=new THREE.PointLight(0xffbf53,.28,7); glow.position.set(x,10,z); carrier.add(glow);
+}
+for(let i=0;i<10;i++){
+  const p=cylinder(destroyer,-26+i*5,5.15,5.1,.12,.12,1.1,mats.yellow,8);
+}
+
+// Clouds
+const cloudMat=new THREE.MeshStandardMaterial({color:0xf1f6f4,roughness:1,transparent:true,opacity:.86});
+for(let i=0;i<30;i++){
+  const cloud=new THREE.Group(); const x=rand(-450,450),y=rand(95,180),z=rand(-420,420);
+  for(let j=0;j<5;j++){ const c=new THREE.Mesh(new THREE.SphereGeometry(rand(5,10),12,10),cloudMat); c.position.set((j-2)*7,rand(-2,2),rand(-4,4)); c.scale.y=.55; cloud.add(c); }
+  cloud.position.set(x,y,z); scene.add(cloud);
+}
+
+// Player physics: position is at the feet. Gravity is 9.81 m/s².
+const player={
+  feet:new THREE.Vector3(-48,9.42,0),
+  velocity:new THREE.Vector3(),
+  radius:.55, eyeHeight:1.68, grounded:false, yaw:Math.PI*.0, pitch:0,
+  onPlane:false, speed:0
+};
+const gravity=9.81;
+const keys={};
+let pointerLocked=false, weapon=1, firing=false, lastShot=0, toastTimer=0;
+let activeVehicle = null;
+let planeState={position:new THREE.Vector3(),yaw:0,pitch:0,speed:0,throttle:0,velocity:new THREE.Vector3()};
+const vesselStates = {
+  carrier: { group:carrier, label:'PORTAAVIONES', cameraOffset:new THREE.Vector3(28,14.3,12), speed:0, yaw:0, maxSpeed:10, acceleration:1.25, turnRate:.12 },
+  destroyer: { group:destroyer, label:'DESTRUCTOR', cameraOffset:new THREE.Vector3(-5,10.4,0), speed:0, yaw:0, maxSpeed:18, acceleration:2.5, turnRate:.34 },
+  submarine: { group:sub, label:'SUBMARINO', cameraOffset:new THREE.Vector3(2,8,0), speed:0, yaw:0, maxSpeed:9, acceleration:1.35, turnRate:.22 }
+};
+const helicopterState={position:new THREE.Vector3(), yaw:0, speed:0, verticalSpeed:0};
+function showToast(s){
+  toastEl.textContent=s; toastEl.style.opacity=1; toastTimer=2.2;
+}
+function currentFloor(x,z){
+  let floor=-999;
+  // Flight deck top surface; allow a generous safety margin for walking.
+  if(Math.abs(x)<64.3 && Math.abs(z)<12.8) floor=Math.max(floor,9.42);
+  // Destroyer upper deck.
+  if(Math.abs(x+32)<27 && Math.abs(z-48)<4.3) floor=Math.max(floor,4.9);
+  const ih=islandHeight(x,z);
+  if(ih>-50) floor=Math.max(floor,ih+.2);
+  return floor;
+}
+function respawn(){
+  player.onPlane=false; activeVehicle=null; player.feet.set(-48,9.42,0); player.velocity.set(0,0,0);
+  player.yaw=0; player.pitch=0;
+  document.querySelectorAll('.vehicleBtn').forEach(btn=>btn.classList.remove('active'));
+  showToast('Has vuelto al portaaviones.');
+}
+function nearPlane(){
+  const p=plane.getWorldPosition(new THREE.Vector3());
+  return player.feet.distanceTo(p)<13;
+}
+function selectVehicle(kind){
+  if(kind === 'plane'){
+    // Keep the aircraft independent of the carrier once it is selected.
+    plane.updateWorldMatrix(true,false);
+    scene.attach(plane);
+    planeState.position.copy(plane.getWorldPosition(new THREE.Vector3()));
+    planeState.yaw=0; planeState.pitch=0; planeState.speed=0; planeState.throttle=0; planeState.velocity.set(0,0,0);
+    player.onPlane=true;
+    activeVehicle='plane';
+    player.yaw=0; player.pitch=0;
+    showToast('AVIÓN ENCENDIDO: W acelera, S frena, A/D giran, ESPACIO asciende.');
+  } else if(kind === 'helicopter'){
+    heli.updateWorldMatrix(true,false);
+    scene.attach(heli);
+    helicopterState.position.copy(heli.getWorldPosition(new THREE.Vector3()));
+    helicopterState.yaw=heli.rotation.y; helicopterState.speed=0; helicopterState.verticalSpeed=0;
+    player.onPlane=false; activeVehicle='helicopter'; player.yaw=0; player.pitch=0;
+    showToast('HELICÓPTERO ENCENDIDO: W/S avanzar, A/D girar, ESPACIO subir, CTRL bajar.');
+  } else {
+    player.onPlane=false;
+    activeVehicle=kind;
+    const state=vesselStates[kind];
+    state.yaw=state.group.rotation.y;
+    player.yaw=0; player.pitch=0;
+    showToast(state.label+' ENCENDIDO: W/S mover · A/D girar.');
+  }
+  document.querySelectorAll('.vehicleBtn').forEach(btn=>btn.classList.toggle('active',btn.dataset.vehicle===kind));
+  updateVehicleCamera();
+}
+function exitVehicle(){
+  if(!activeVehicle) return;
+  if(activeVehicle==='plane'){
+    player.feet.copy(planeState.position).add(new THREE.Vector3(-2,-1.2,4));
+  } else if(activeVehicle==='helicopter'){
+    player.feet.copy(helicopterState.position).add(new THREE.Vector3(-3,-1.5,4));
+  } else {
+    const state=vesselStates[activeVehicle];
+    const out=state.group.localToWorld(state.cameraOffset.clone().add(new THREE.Vector3(-7,-state.cameraOffset.y+1,0)));
+    player.feet.copy(out);
+  }
+  player.onPlane=false; activeVehicle=null; player.velocity.set(0,0,0);
+  document.querySelectorAll('.vehicleBtn').forEach(btn=>btn.classList.remove('active'));
+  showToast('Has salido de la nave.');
+}
+function enterPlane(){
+  if(activeVehicle){ exitVehicle(); return; }
+  selectVehicle('plane');
+}
+function updateVehicleCamera(){
+  if(activeVehicle==='plane'){
+    camera.position.copy(planeState.position).add(new THREE.Vector3(0,1.25,0));
+    camera.rotation.order='YXZ';
+    camera.rotation.y=planeState.yaw-Math.PI/2+player.yaw;
+    camera.rotation.x=player.pitch;
+    camera.rotation.z=0;
+  } else if(activeVehicle==='helicopter'){
+    const offset=new THREE.Vector3(0,2.4,0).applyAxisAngle(new THREE.Vector3(0,1,0),helicopterState.yaw);
+    camera.position.copy(helicopterState.position).add(offset);
+    camera.rotation.order='YXZ';
+    camera.rotation.y=helicopterState.yaw-Math.PI/2+player.yaw;
+    camera.rotation.x=player.pitch;
+    camera.rotation.z=0;
+  } else if(activeVehicle && vesselStates[activeVehicle]){
+    const state=vesselStates[activeVehicle];
+    state.group.updateMatrixWorld(true);
+    camera.position.copy(state.group.localToWorld(state.cameraOffset.clone()));
+    camera.rotation.order='YXZ';
+    camera.rotation.y=state.yaw-Math.PI/2+player.yaw;
+    camera.rotation.x=player.pitch;
+    camera.rotation.z=0;
+  }
+}
+function updateVessel(dt){
+  const state=vesselStates[activeVehicle];
+  if(!state) return;
+  if(keys.KeyW) state.speed=Math.min(state.maxSpeed,state.speed+state.acceleration*dt);
+  if(keys.KeyS) state.speed=Math.max(-state.maxSpeed*.28,state.speed-state.acceleration*1.35*dt);
+  if(!keys.KeyW && !keys.KeyS) state.speed*=Math.exp(-.22*dt);
+  const steering=(keys.KeyA?1:0)-(keys.KeyD?1:0);
+  state.yaw+=steering*state.turnRate*(.28+Math.abs(state.speed)/state.maxSpeed)*dt;
+  state.group.rotation.y=state.yaw;
+  const forward=new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw);
+  state.group.position.addScaledVector(forward,state.speed*dt);
+  if(activeVehicle==='submarine'){
+    if(keys.Space) state.group.position.y=Math.min(0,state.group.position.y+3.5*dt);
+    if(keys.ControlLeft||keys.ControlRight) state.group.position.y=Math.max(-24,state.group.position.y-3.5*dt);
+    state.group.position.y=THREE.MathUtils.lerp(state.group.position.y,Math.max(-24,Math.min(0,state.group.position.y)),.08);
+  }
+  player.speed=Math.abs(state.speed);
+  updateVehicleCamera();
+  waterOverlay.style.opacity=(activeVehicle==='submarine' && camera.position.y<.8)?'.42':'0';
+}
+function updateHelicopter(dt){
+  if(keys.KeyW) helicopterState.speed=Math.min(24,helicopterState.speed+7*dt);
+  if(keys.KeyS) helicopterState.speed=Math.max(-7,helicopterState.speed-9*dt);
+  if(!keys.KeyW && !keys.KeyS) helicopterState.speed*=Math.exp(-.8*dt);
+  const steering=(keys.KeyA?1:0)-(keys.KeyD?1:0);
+  helicopterState.yaw+=steering*.8*dt;
+  const forward=new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),helicopterState.yaw);
+  helicopterState.position.addScaledVector(forward,helicopterState.speed*dt);
+  if(keys.Space) helicopterState.verticalSpeed+=9*dt;
+  if(keys.ControlLeft||keys.ControlRight) helicopterState.verticalSpeed-=9*dt;
+  helicopterState.verticalSpeed*=Math.exp(-1.7*dt);
+  helicopterState.position.y=clamp(helicopterState.position.y+helicopterState.verticalSpeed*dt,3,140);
+  heli.position.copy(helicopterState.position);
+  heli.rotation.set(0,helicopterState.yaw,0);
+  player.speed=Math.abs(helicopterState.speed);
+  updateVehicleCamera();
+}
+function onKey(e,down){
+  keys[e.code]=down;
+  if(down && !e.repeat){
+    if(e.code==='Space' && !activeVehicle && player.grounded){ player.velocity.y=5.7; player.grounded=false; }
+    if(e.code==='KeyE'){ if(activeVehicle) exitVehicle(); else showToast('Elige una nave en el panel o pulsa F1-F5.'); }
+    if(e.code==='F1') selectVehicle('carrier');
+    if(e.code==='F2') selectVehicle('destroyer');
+    if(e.code==='F3') selectVehicle('submarine');
+    if(e.code==='F4') selectVehicle('plane');
+    if(e.code==='F5') selectVehicle('helicopter');
+    if(e.code==='KeyR') respawn();
+    if(e.code==='Digit1'){weapon=1;document.getElementById('weaponName').textContent='RIFLE';showToast('Rifle seleccionado.');}
+    if(e.code==='Digit2'){weapon=2;document.getElementById('weaponName').textContent='LANZADOR';showToast('Lanzador seleccionado.');}
+  }
+}
+addEventListener('keydown',e=>onKey(e,true));
+addEventListener('keyup',e=>onKey(e,false));
+lockscreen.addEventListener('click',()=>renderer.domElement.requestPointerLock?.());
+renderer.domElement.addEventListener('click',()=>{ if(!pointerLocked) renderer.domElement.requestPointerLock?.(); });
+let dragLook=false, lastMouseX=0, lastMouseY=0;
+function requestMouseCapture(){
+  const request=renderer.domElement.requestPointerLock || renderer.domElement.mozRequestPointerLock;
+  if(request){
+    try { const result=request.call(renderer.domElement); if(result && result.catch) result.catch(()=>{}); } catch(err) {}
+  }
+  hint.textContent='Si no se captura: mantén clic izquierdo y arrastra para mirar';
+}
+document.getElementById('lockMouse').addEventListener('click',requestMouseCapture);
+document.querySelectorAll('.vehicleBtn').forEach(btn=>btn.addEventListener('click',()=>selectVehicle(btn.dataset.vehicle)));
+document.addEventListener('pointerlockchange',()=>{
+  pointerLocked=document.pointerLockElement===renderer.domElement;
+  lockscreen.style.display=(pointerLocked || introDismissed)?'none':'grid';
+  hint.textContent=pointerLocked?'Ratón fijado · ESC libera · E usa el avión':'Mantén clic izquierdo y arrastra para mover la cámara';
+});
+document.addEventListener('pointerlockerror',()=>{
+  pointerLocked=false;
+  hint.textContent='Captura bloqueada por el navegador: mantén clic izquierdo y arrastra';
+});
+renderer.domElement.addEventListener('mousedown',e=>{
+  if(e.button!==0 || pointerLocked) return;
+  dragLook=true; lastMouseX=e.clientX; lastMouseY=e.clientY;
+});
+document.addEventListener('mouseup',e=>{ if(e.button===0) dragLook=false; });
+document.addEventListener('mousemove',e=>{
+  let dx=0, dy=0;
+  if(pointerLocked){ dx=e.movementX || 0; dy=e.movementY || 0; }
+  else if(dragLook){ dx=e.clientX-lastMouseX; dy=e.clientY-lastMouseY; lastMouseX=e.clientX; lastMouseY=e.clientY; }
+  else return;
+  player.yaw-=dx*.0022;
+  player.pitch=clamp(player.pitch-dy*.0018,activeVehicle==='plane'?-.65:-1.42,activeVehicle==='plane'?.65:1.42);
+});
+document.addEventListener('mousedown',e=>{ if(e.button===0){fireWeapon();} });
+document.addEventListener('mouseup',e=>{if(e.button===0) firing=false;});
+document.getElementById('jumpBtn').addEventListener('click',()=>{if(player.grounded&&!player.onPlane){player.velocity.y=5.7;player.grounded=false;}});
+document.getElementById('fireBtn').addEventListener('click',fireWeapon);
+
+const raycaster=new THREE.Raycaster();
+const shootables=[carrier,destroyer,sub,island,hangar,plane,plane2,heli];
+function fireWeapon(){
+  if(!pointerLocked && !player.onPlane) return;
+  const now=performance.now(); if(now-lastShot< (weapon===1?180:850)) return; lastShot=now;
+  if(player.onPlane) return;
+  const dir=new THREE.Vector3(); camera.getWorldDirection(dir);
+  raycaster.set(camera.position,dir); raycaster.far=weapon===1?180:300;
+  const hits=raycaster.intersectObjects(shootables,true);
+  const end=hits.length?hits[0].point:camera.position.clone().add(dir.multiplyScalar(raycaster.far));
+  const geo=new THREE.BufferGeometry().setFromPoints([camera.position.clone(),end]);
+  const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:weapon===1?0xffdf8a:0xff8a45,transparent:true,opacity:.9}));
+  scene.add(line); setTimeout(()=>{scene.remove(line);geo.dispose();line.material.dispose();},95);
+  if(weapon===2) showToast('¡Lanzador disparado!');
+}
+
+// First-person hands / weapon are attached to camera
+const gun=new THREE.Group(); camera.add(gun); scene.add(camera);
+const gunBody=box(gun,.38,-.32,-.85,.22,.18,.75,mat(0x283943,.45,.65));
+const gunBarrel=cylinder(gun,.38,-.28,-1.28,.055,.055,.62,mats.dark,12); gunBarrel.rotation.x=Math.PI/2;
+const gunGrip=box(gun,.38,-.52,-.72,.14,.34,.18,mat(0x18252c,.85));
+const gunSight=box(gun,.38,-.19,-.9,.12,.06,.16,mats.steel);
+gun.position.set(0,0,0);
+gun.visible=true;
+
+// Simple aircraft flight model: engine thrust, aerodynamic drag, lift and gravity.
+function updatePlane(dt){
+  if(keys.KeyW) planeState.throttle=clamp(planeState.throttle+dt*.42,0,1);
+  if(keys.KeyS) planeState.throttle=clamp(planeState.throttle-dt*.62,0,1);
+  if(keys.KeyA) planeState.yaw+=dt*.62;
+  if(keys.KeyD) planeState.yaw-=dt*.62;
+  if(keys.Space) planeState.pitch=clamp(planeState.pitch+dt*.58,-.35,.62);
+  if(keys.ControlLeft||keys.ControlRight) planeState.pitch=clamp(planeState.pitch-dt*.58,-.45,.62);
+  const forward=new THREE.Vector3(Math.cos(planeState.yaw)*Math.cos(planeState.pitch),Math.sin(planeState.pitch),-Math.sin(planeState.yaw)*Math.cos(planeState.pitch));
+  const accel=7.5*planeState.throttle - .018*planeState.speed*planeState.speed;
+  planeState.speed=clamp(planeState.speed+accel*dt,0,85);
+  const lift=0.0135*planeState.speed*planeState.speed;
+  planeState.velocity.copy(forward).multiplyScalar(planeState.speed);
+  planeState.velocity.y += (lift-gravity)*dt;
+  planeState.position.addScaledVector(planeState.velocity,dt);
+  // Ground collision for runway / island.
+  const floor=currentFloor(planeState.position.x,planeState.position.z)+1.5;
+  if(planeState.position.y<floor){ planeState.position.y=floor; planeState.velocity.y=Math.max(0,planeState.velocity.y); if(planeState.speed<6) planeState.speed=0; }
+  plane.position.copy(planeState.position);
+  plane.rotation.set(0,planeState.yaw,0);
+  plane.rotateZ(-planeState.pitch);
+  camera.position.copy(planeState.position).add(new THREE.Vector3(0,1.25,0));
+  camera.rotation.order='YXZ'; camera.rotation.y=planeState.yaw-Math.PI/2+player.yaw; camera.rotation.x=player.pitch;
+  camera.rotation.z=0;
+  player.speed=planeState.speed;
+}
+
+// Lighting / fog / water / player update
+function updateOnFoot(dt){
+  const forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
+  const right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
+  const move=new THREE.Vector3();
+  if(keys.KeyW) move.add(forward);
+  if(keys.KeyS) move.sub(forward);
+  if(keys.KeyD) move.add(right);
+  if(keys.KeyA) move.sub(right);
+  if(move.lengthSq()>0) move.normalize();
+  const sprint=keys.ShiftLeft||keys.ShiftRight;
+  const desired=move.multiplyScalar(sprint?10:6);
+  const blend=1-Math.exp(-10*dt);
+  player.velocity.x=THREE.MathUtils.lerp(player.velocity.x,desired.x,blend);
+  player.velocity.z=THREE.MathUtils.lerp(player.velocity.z,desired.z,blend);
+  const oldY=player.feet.y;
+  player.velocity.y-=gravity*dt;
+  player.feet.x+=player.velocity.x*dt;
+  player.feet.z+=player.velocity.z*dt;
+  player.feet.y+=player.velocity.y*dt;
+  let floor=currentFloor(player.feet.x,player.feet.z);
+  if(player.feet.y<=floor && oldY>=floor-.35 && floor>-50){
+    player.feet.y=floor; player.velocity.y=0; player.grounded=true;
+  } else if(floor>-50 && player.feet.y<floor){
+    player.feet.y=floor; player.velocity.y=0; player.grounded=true;
+  } else player.grounded=false;
+  // Swimming / buoyancy: the body is pushed upward against gravity in water.
+  if(player.feet.y<.9 && floor<0){
+    player.velocity.y+=14.5*dt;
+    player.velocity.multiplyScalar(1-.8*dt);
+    player.feet.y=Math.max(-.8,player.feet.y);
+    waterOverlay.style.opacity='.42';
+  } else waterOverlay.style.opacity='0';
+  player.speed=Math.hypot(player.velocity.x,player.velocity.z);
+  camera.position.set(player.feet.x,player.feet.y+player.eyeHeight,player.feet.z);
+  camera.rotation.order='YXZ';
+  camera.rotation.y=player.yaw;
+  camera.rotation.x=player.pitch;
+  camera.rotation.z=0;
+  gun.visible=!activeVehicle;
+}
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.04);
+  waterMat.uniforms.uTime.value+=dt;
+  // Gentle ship bobbing and wave response
+  if(activeVehicle!=='carrier') carrier.position.y=Math.sin(performance.now()*.00045)*.13;
+  if(activeVehicle!=='destroyer') destroyer.position.y=.1+Math.sin(performance.now()*.00052+1.8)*.2;
+  if(activeVehicle!=='submarine') sub.position.y=-.2+Math.sin(performance.now()*.0004+2)*.16;
+  if(activeVehicle!=='helicopter') heli.rotation.y=Math.sin(performance.now()*.0008)*.08;
+  if(activeVehicle==='plane'){updatePlane(dt);gun.visible=false;}
+  else if(activeVehicle==='helicopter'){updateHelicopter(dt);gun.visible=false;}
+  else if(activeVehicle){updateVessel(dt);gun.visible=false;}
+  else updateOnFoot(dt);
+  // Environmental mist / light pulse
+  const t=performance.now()*.0001;
+  sun.intensity=3.05+Math.sin(t)*.08;
+  document.getElementById('mode').textContent=activeVehicle==='plane'?'AVIÓN':activeVehicle==='carrier'?'PORTAAVIONES':activeVehicle==='destroyer'?'DESTRUCTOR':activeVehicle==='submarine'?'SUBMARINO':activeVehicle==='helicopter'?'HELICÓPTERO':'A PIE';
+  document.getElementById('speed').textContent=player.speed.toFixed(1);
+  const altitudeValue=activeVehicle==='plane'?planeState.position.y:activeVehicle==='helicopter'?helicopterState.position.y:activeVehicle && vesselStates[activeVehicle]?vesselStates[activeVehicle].group.position.y:player.feet.y;
+  document.getElementById('altitude').textContent=altitudeValue.toFixed(1);
+  if(!activeVehicle && nearPlane()) hint.textContent='Elige el avión en el panel o pulsa F4 para pilotarlo';
+  else if(activeVehicle && pointerLocked) hint.textContent='Ratón fijado a la cámara · ESC para liberar';
+  else if(activeVehicle && !pointerLocked) hint.textContent='Pulsa FIJAR RATÓN A LA CÁMARA para mirar alrededor';
+  if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toastEl.style.opacity=0;}
+  renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+});
+loading.remove();
+showToast('Gravedad activa: 9,81 m/s². ¡Explora la cubierta!');
+</script>
+</body>
+</html>
